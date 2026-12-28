@@ -1,0 +1,91 @@
+services:
+
+  # Spring Boot Application
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: ai-business-assistant
+
+    ports:
+      - "8080:8080"
+
+#  Why postgres instead of localhost?
+#  Because Docker Compose automatically creates an internal network.
+#  Services can communicate using their service names.
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/ai_business_assistant
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be configured in .env}
+
+      SPRING_AI_OLLAMA_BASE_URL: http://ollama:11434
+      SPRING_AI_OLLAMA_CHAT_MODEL: ${OLLAMA_MODEL:-qwen2.5:1.5b}
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+
+    restart: unless-stopped
+
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:17
+
+    container_name: ai-business-postgres
+
+    environment:
+      POSTGRES_DB: ai_business_assistant
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be configured in .env}
+
+    ports:
+      - "127.0.0.1:5432:5432"
+
+#  Without persistent storage, removing a database container could result in losing its container-local data.
+#  A named volume allows PostgreSQL data to survive container replacement.
+#  We use the same concept for Ollama's downloaded models.
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+#What this does: Docker periodically checks whether PostgreSQL is accepting connections. The application can wait for this health check instead of attempting to connect to a database that is still starting.
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${DB_USERNAME:-postgres} -d ai_business_assistant" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+    restart: unless-stopped
+
+
+  # Ollama LLM Service
+  ollama:
+    image: ollama/ollama:latest
+
+    container_name: ai-business-ollama
+
+    ports:
+      - "127.0.0.1:11434:11434"
+
+    volumes:
+      - ollama_data:/root/.ollama
+
+#  ollama list checks whether the Ollama server is responding. It does not verify that the required Qwen model has been downloaded.
+    healthcheck:
+      test: [ "CMD", "ollama", "list" ]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+    restart: unless-stopped
+
+
+# Persistent storage
+volumes:
+  postgres_data:
+  ollama_data:

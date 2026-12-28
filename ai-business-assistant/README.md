@@ -4,7 +4,7 @@ A Java-based AI business operations assistant built with Spring Boot and Spring 
 
 The goal is to move beyond a read-only chatbot: the assistant can retrieve customer information and prepare a business action, while execution remains behind an explicit approval step.
 
-> **Project status:** Core customer APIs, AI chat, JDBC-backed conversation memory, customer-search tooling, and the customer-creation approval workflow are implemented. Automated tests cover the main service, repository, API, workflow, scheduler, concurrency, and exception-handling paths. Dockerization and production hardening are follow-on work.
+> **Project status:** Core customer APIs, AI chat, JDBC-backed conversation memory, customer-search tooling, and the customer-creation approval workflow are implemented. Automated tests cover the main service, repository, API, workflow, scheduler, concurrency, and exception-handling paths. Docker configuration has been added using Docker Compose. Actual container execution, deployment validation, and production hardening remain follow-on work.
 
 ## Key capabilities
 
@@ -243,6 +243,183 @@ The system prompt is guidance for the model, **not** an authorization or securit
 - [Testing Strategy](docs/testing-strategy.md)
 - [Development Log](docs/development-log.md)
 
+## Docker Setup
+
+The application uses Docker Compose to run three services:
+
+| Service | Purpose | Port |
+|---|---|---|
+| app | Spring Boot backend | 8080 |
+| postgres | PostgreSQL database | 5432 |
+| ollama | Local LLM inference | 11434 |
+
+Docker Compose creates an internal network that allows the services to communicate using their service names.
+
+### Prerequisites
+
+- Docker Engine
+- Docker Compose v2
+- Git
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/anish7dev/ai-business-operations-assistant.git
+cd ai-business-operations-assistant/ai-business-assistant
+```
+
+### 2. Configure environment variables
+
+Create the environment file:
+
+**Windows PowerShell:**
+```powershell
+Copy-Item .env.example .env
+```
+
+**Linux/macOS:**
+```bash
+cp .env.example .env
+```
+
+Update `.env` with a secure database password.
+
+Available configuration:
+
+```properties
+DB_USERNAME=postgres
+DB_PASSWORD=your_secure_password
+OLLAMA_MODEL=qwen2.5:1.5b
+```
+
+Never commit the actual `.env` file to version control.
+
+### 3. Start PostgreSQL and Ollama
+
+```bash
+docker compose up -d postgres ollama
+```
+
+Docker Compose starts both infrastructure services.
+
+Check their status:
+
+```bash
+docker compose ps
+```
+
+### 4. Download the Ollama model
+
+The Ollama Docker image does not automatically download the configured language model.
+
+Download it using:
+
+```bash
+docker compose exec ollama ollama pull qwen2.5:1.5b
+```
+
+The model is stored in a persistent Docker volume.
+
+### 5. Build and start the application
+
+```bash
+docker compose up -d --build app
+```
+
+This builds the Spring Boot application image and starts the backend.
+
+Check running services:
+
+```bash
+docker compose ps
+```
+
+### 6. Access the application
+
+The application is available at:
+
+```text
+http://localhost:8080
+```
+
+Health endpoint:
+
+```text
+GET http://localhost:8080/api/v1/health
+```
+
+The PostgreSQL and Ollama services are published on localhost for development access.
+
+### Useful Docker Commands
+
+**View running containers:**
+```bash
+docker compose ps
+```
+
+**View application logs:**
+```bash
+docker compose logs -f app
+```
+
+**View PostgreSQL logs:**
+```bash
+docker compose logs -f postgres
+```
+
+**View Ollama logs:**
+```bash
+docker compose logs -f ollama
+```
+
+**Stop services:**
+```bash
+docker compose down
+```
+
+**Restart services:**
+```bash
+docker compose restart
+```
+
+### Persistent Storage
+
+Docker Compose uses named volumes:
+
+| Volume | Purpose |
+|---|---|
+| postgres_data | PostgreSQL database files |
+| ollama_data | Downloaded Ollama models |
+
+These volumes preserve data when containers are stopped or recreated.
+
+To remove containers and volumes:
+
+```bash
+docker compose down -v
+```
+
+**Warning:** The `-v` option deletes the persistent database and model volumes. Database data and downloaded models will need to be recreated.
+
+### Troubleshooting
+
+**Application cannot connect to PostgreSQL**
+
+- Verify that PostgreSQL is running.
+- Check its health status using `docker compose ps`.
+- Verify database credentials in `.env`.
+
+**Application cannot connect to Ollama**
+
+- Verify that the Ollama service is running and healthy.
+- Check Ollama logs.
+- Ensure the configured language model has been downloaded.
+
+**Missing database password**
+
+Ensure `.env` exists and contains a valid `DB_PASSWORD` value before starting Docker Compose.
+
+
 ## Current scope and next steps
 
 Implemented scope:
@@ -257,7 +434,7 @@ Implemented scope:
 Planned hardening:
 - Authentication, authorization, and action ownership.
 - Database migrations and production-specific configuration.
-- Dockerization and deployment automation.
+- Docker runtime validation and deployment automation.
 - Operational monitoring and production readiness review.
 
 ## License
