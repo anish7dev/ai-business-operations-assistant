@@ -265,7 +265,7 @@ Docker Compose creates an internal network that allows the services to communica
 
 ```bash
 git clone https://github.com/anish7dev/ai-business-operations-assistant.git
-cd ai-business-operations-assistant/ai-business-assistant
+cd ai-business-operations-assistant
 ```
 
 ### 2. Configure environment variables
